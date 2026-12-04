@@ -4,6 +4,7 @@ import (
 	"context"
 	"math/rand"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -23,27 +24,22 @@ func TestRetryTimer(t *testing.T) {
 
 	t.Run("checkDelay", func(t *testing.T) {
 		t.Parallel()
-		c := &Client{random: rand.New(rand.NewSource(42))}
-		ctx := context.Background()
-		prev := time.Now()
-		baseSleep := time.Millisecond
-		maxSleep := 10 * time.Millisecond
-		for i := range c.newRetryTimer(ctx, 6, baseSleep, maxSleep, 0.0) {
-			if i == 0 {
-				// there is no sleep for the first execution
-				if time.Since(prev) >= time.Millisecond {
-					t.Errorf("expected to not sleep for the first instance of the loop")
+		synctest.Test(t, func(t *testing.T) {
+			c := &Client{random: rand.New(rand.NewSource(42))}
+			prev := time.Now()
+			baseSleep := time.Millisecond
+			maxSleep := 10 * time.Millisecond
+			for i := range c.newRetryTimer(t.Context(), 6, baseSleep, maxSleep, NoJitter) {
+				want := time.Duration(0)
+				if i > 0 {
+					want = min(baseSleep*time.Duration(1<<uint(i-1)), maxSleep)
+				}
+				if elapsed := time.Since(prev); elapsed != want {
+					t.Errorf("delay before attempt %d = %s, want %s", i, elapsed, want)
 				}
 				prev = time.Now()
-				continue
 			}
-			expect := baseSleep * time.Duration(1<<uint(i-1))
-			expect = min(expect, maxSleep)
-			if d := time.Since(prev); d < expect || d > 2*maxSleep {
-				t.Errorf("expected to sleep for at least %s", expect.String())
-			}
-			prev = time.Now()
-		}
+		})
 	})
 
 	t.Run("withBreak", func(t *testing.T) {
