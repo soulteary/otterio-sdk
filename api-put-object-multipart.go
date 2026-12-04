@@ -82,6 +82,9 @@ func (c *Client) putObjectMultipartNoStream(ctx context.Context, bucketName, obj
 	// avoid sha256 with non-v4 signature request or
 	// HTTPS connection.
 	hashAlgos, hashSums := c.hashMaterials(opts.SendContentMd5, !opts.DisableContentSha256)
+	for _, hasher := range hashAlgos {
+		defer hasher.Close()
+	}
 
 	// Initiate a new multipart upload.
 	uploadID, err := c.newUploadID(ctx, bucketName, objectName, opts)
@@ -122,9 +125,9 @@ func (c *Client) putObjectMultipartNoStream(ctx context.Context, bucketName, obj
 
 		// Calculates hash sums while copying partSize bytes into cw.
 		for k, v := range hashAlgos {
+			v.Reset()
 			v.Write(buf[:length])
 			hashSums[k] = v.Sum(nil)
-			v.Close()
 		}
 
 		// Update progress reader appropriately to the latest offset
