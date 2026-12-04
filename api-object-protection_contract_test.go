@@ -76,17 +76,22 @@ func TestBucketObjectLockRoundTripsRetentionRules(t *testing.T) {
 			if err != nil || enabled != "Enabled" {
 				t.Fatalf("enabled = %q, error = %v", enabled, err)
 			}
-			if tc.unit == nil {
-				if gotMode != nil || gotDuration != nil || gotUnit != nil {
-					t.Fatal("bucket without default retention returned a rule")
-				}
-				return
-			}
-			if gotMode == nil || *gotMode != mode || gotDuration == nil || *gotDuration != duration ||
-				gotUnit == nil || *gotUnit != *tc.unit {
-				t.Fatalf("retention rule = (%v, %v, %v)", gotMode, gotDuration, gotUnit)
-			}
+			assertDefaultRetention(t, ruleMode, validity, tc.unit, gotMode, gotDuration, gotUnit)
 		})
+	}
+}
+
+func assertDefaultRetention(t *testing.T, mode *RetentionMode, duration *uint, unit *ValidityUnit, gotMode *RetentionMode, gotDuration *uint, gotUnit *ValidityUnit) {
+	t.Helper()
+	if mode == nil {
+		if gotMode != nil || gotDuration != nil || gotUnit != nil {
+			t.Fatal("bucket without default retention returned a rule")
+		}
+		return
+	}
+	if gotMode == nil || *gotMode != *mode || gotDuration == nil || *gotDuration != *duration ||
+		gotUnit == nil || *gotUnit != *unit {
+		t.Fatalf("retention rule = (%v, %v, %v)", gotMode, gotDuration, gotUnit)
 	}
 }
 
