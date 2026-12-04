@@ -126,84 +126,46 @@ var amazonS3HostPrivateLink = regexp.MustCompile(`^(?:bucket|accesspoint).vpce-.
 // Pattern: <something>.s3-outposts.<region>.amazonaws.com
 var amazonS3HostOutposts = regexp.MustCompile(`^(.+)\.s3-outposts\.([a-z0-9-]+)\.amazonaws\.com$`)
 
+// Match the more specific forms first. In particular, the non-dualstack
+// FIPS pattern can also match a dualstack URL.
+var regionalS3Hosts = [...]*regexp.Regexp{
+	amazonS3HostFIPSDualStack,
+	amazonS3HostFIPS,
+	amazonS3HostDualStack,
+	amazonS3HostHyphen,
+	amazonS3ChinaHost,
+	amazonS3ChinaHostDualStack,
+	amazonS3HostPrivateLink,
+	amazonS3HostExpress,
+	amazonS3HostExpressControl,
+}
+
 // GetRegionFromURL - returns a region from url host.
 func GetRegionFromURL(endpointURL url.URL) string {
 	if endpointURL == sentinelURL {
 		return ""
 	}
-
-	if endpointURL.Hostname() == "s3-external-1.amazonaws.com" {
+	host := endpointURL.Hostname()
+	// Global endpoints and load balancers do not identify a region.
+	if host == "s3-external-1.amazonaws.com" || elbAmazonRegex.MatchString(host) || elbAmazonCnRegex.MatchString(host) {
 		return ""
 	}
-
-	// if elb's are used we cannot calculate which region it may be, just return empty.
-	if elbAmazonRegex.MatchString(endpointURL.Hostname()) || elbAmazonCnRegex.MatchString(endpointURL.Hostname()) {
-		return ""
+	for _, pattern := range regionalS3Hosts {
+		if parts := pattern.FindStringSubmatch(host); len(parts) > 1 {
+			return parts[1]
+		}
 	}
-
-	// We check for FIPS dualstack matching first to avoid the non-greedy
-	// regex for FIPS non-dualstack matching a dualstack URL
-	parts := amazonS3HostFIPSDualStack.FindStringSubmatch(endpointURL.Hostname())
-	if len(parts) > 1 {
-		return parts[1]
-	}
-
-	parts = amazonS3HostFIPS.FindStringSubmatch(endpointURL.Hostname())
-	if len(parts) > 1 {
-		return parts[1]
-	}
-
-	parts = amazonS3HostDualStack.FindStringSubmatch(endpointURL.Hostname())
-	if len(parts) > 1 {
-		return parts[1]
-	}
-
-	parts = amazonS3HostHyphen.FindStringSubmatch(endpointURL.Hostname())
-	if len(parts) > 1 {
-		return parts[1]
-	}
-
-	parts = amazonS3ChinaHost.FindStringSubmatch(endpointURL.Hostname())
-	if len(parts) > 1 {
-		return parts[1]
-	}
-
-	parts = amazonS3ChinaHostDualStack.FindStringSubmatch(endpointURL.Hostname())
-	if len(parts) > 1 {
-		return parts[1]
-	}
-
-	parts = amazonS3HostPrivateLink.FindStringSubmatch(endpointURL.Hostname())
-	if len(parts) > 1 {
-		return parts[1]
-	}
-
-	parts = amazonS3HostExpress.FindStringSubmatch(endpointURL.Hostname())
-	if len(parts) > 1 {
-		return parts[1]
-	}
-
-	parts = amazonS3HostExpressControl.FindStringSubmatch(endpointURL.Hostname())
-	if len(parts) > 1 {
-		return parts[1]
-	}
-
-	parts = amazonS3HostOutposts.FindStringSubmatch(endpointURL.Hostname())
-	if len(parts) > 2 {
+	if parts := amazonS3HostOutposts.FindStringSubmatch(host); len(parts) > 2 {
 		return parts[2]
 	}
-
-	parts = amazonS3HostDot.FindStringSubmatch(endpointURL.Hostname())
-	if len(parts) > 1 {
-		if strings.HasPrefix(parts[1], "xpress-") {
+	if parts := amazonS3HostDot.FindStringSubmatch(host); len(parts) > 1 {
+		region := parts[1]
+		if strings.HasPrefix(region, "xpress-") || strings.HasPrefix(region, "dualstack.") ||
+			strings.HasPrefix(region, "control.") || strings.HasPrefix(region, "website-") {
 			return ""
 		}
-		if strings.HasPrefix(parts[1], "dualstack.") || strings.HasPrefix(parts[1], "control.") || strings.HasPrefix(parts[1], "website-") {
-			return ""
-		}
-		return parts[1]
+		return region
 	}
-
 	return ""
 }
 
