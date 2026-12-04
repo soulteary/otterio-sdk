@@ -551,3 +551,47 @@ func TestS3ExpressBucket(t *testing.T) {
 		})
 	}
 }
+
+func TestEndpointClassificationBoundaries(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		host  string
+		match func(url.URL) bool
+		want  bool
+	}{
+		{"Aliyun OSS", "oss-cn-hangzhou.aliyuncs.com:443", IsAliyunOSSEndpoint, true},
+		{"other storage host", "storage.googleapis.com", IsAliyunOSSEndpoint, false},
+		{"Express zonal", "s3express-usw2-az1.us-west-2.amazonaws.com:443", IsAmazonExpressZonalEndpoint, true},
+		{"Express control", "s3express-control-dualstack.us-west-2.amazonaws.com:443", IsAmazonExpressRegionalEndpoint, true},
+		{"zonal is not control", "s3express-usw2-az1.us-west-2.amazonaws.com", IsAmazonExpressRegionalEndpoint, false},
+		{"control is not zonal", "s3express-control.us-west-2.amazonaws.com", IsAmazonExpressZonalEndpoint, false},
+		{"GovCloud", "s3-us-gov-east-1.amazonaws.com", IsAmazonGovCloudEndpoint, true},
+		{"GovCloud FIPS", "s3-fips.dualstack.us-gov-west-1.amazonaws.com:443", IsAmazonFIPSGovCloudEndpoint, true},
+		{"commercial FIPS", "s3-fips.us-east-1.amazonaws.com:443", IsAmazonFIPSGovCloudEndpoint, false},
+		{"commercial FIPS endpoint", "s3-fips.us-east-1.amazonaws.com:443", IsAmazonFIPSEndpoint, true},
+		{"PrivateLink", "accesspoint.vpce-1a2b3c4d-5e6f.s3.us-east-1.vpce.amazonaws.com:443", IsAmazonPrivateLinkEndpoint, true},
+		{"regional is not PrivateLink", "s3.us-east-1.amazonaws.com", IsAmazonPrivateLinkEndpoint, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.match(url.URL{Host: tt.host}); got != tt.want {
+				t.Fatalf("classification of %q = %t, want %t", tt.host, got, tt.want)
+			}
+		})
+	}
+
+	for name, match := range map[string]func(url.URL) bool{
+		"Amazon": IsAmazonEndpoint, "GovCloud": IsAmazonGovCloudEndpoint,
+		"GovCloud FIPS": IsAmazonFIPSGovCloudEndpoint, "FIPS": IsAmazonFIPSEndpoint,
+		"PrivateLink": IsAmazonPrivateLinkEndpoint, "Outposts": IsAmazonOutpostsEndpoint,
+		"Google": IsGoogleEndpoint,
+	} {
+		t.Run("sentinel "+name, func(t *testing.T) {
+			if match(sentinelURL) {
+				t.Fatal("sentinel was classified as a cloud endpoint")
+			}
+		})
+	}
+	if got := GetRegionFromURL(sentinelURL); got != "" {
+		t.Fatalf("sentinel region = %q, want empty", got)
+	}
+}
