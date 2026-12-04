@@ -48,16 +48,29 @@ func TestGetObjectAttributesRequestAndParts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	verifyObjectAttributesResponse(t, got, modified)
+}
+
+func verifyObjectAttributesResponse(t *testing.T, got *ObjectAttributes, modified time.Time) {
+	t.Helper()
 	if !got.LastModified.Equal(modified) || got.VersionID != "rev+3/4" || got.ObjectSize != 256 || got.ETag != "etag-4" || got.StorageClass != "STANDARD" {
 		t.Fatalf("attributes = %+v", got)
 	}
 	p := got.ObjectParts
-	if p.PartsCount != 4 || p.PartNumberMarker != 2 || p.NextPartNumberMarker != 3 || p.MaxParts != 3 || !p.IsTruncated || len(p.Parts) != 1 || p.Parts[0].PartNumber != 3 || p.Parts[0].Size != 64 {
-		t.Fatalf("parts = %+v", p)
-	}
+	verifyObjectAttributeParts(t, p.PartsCount, p.PartNumberMarker, p.NextPartNumberMarker, p.MaxParts, p.IsTruncated, p.Parts)
 	if got.ChecksumType() != ChecksumCRC64NVME|ChecksumFullObject || got.ChecksumMode() != ChecksumFullObjectMode ||
 		!reflect.DeepEqual(got.ChecksumMap(), map[string]string{ChecksumCRC64NVME.Key(): "YmFy"}) {
 		t.Fatalf("checksum = %v / %v / %v", got.ChecksumType(), got.ChecksumMode(), got.ChecksumMap())
+	}
+}
+
+func verifyObjectAttributeParts(t *testing.T, count, marker, next, max int, truncated bool, parts []*ObjectAttributePart) {
+	t.Helper()
+	if count != 4 || marker != 2 || next != 3 || max != 3 || !truncated {
+		t.Fatalf("part summary = count %d, marker %d, next marker %d, max %d, truncated %t", count, marker, next, max, truncated)
+	}
+	if len(parts) != 1 || parts[0].PartNumber != 3 || parts[0].Size != 64 {
+		t.Fatalf("parts = %+v", parts)
 	}
 }
 

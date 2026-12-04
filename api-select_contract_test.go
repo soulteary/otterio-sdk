@@ -56,30 +56,7 @@ func TestSelectObjectContentStreamsRecordsAndMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := newTestStatClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if q := r.URL.Query(); r.Method != http.MethodPost || r.URL.Path != "/"+settingsBucket+"/scores.csv" || !q.Has("select") || q.Get("select-type") != "2" {
-			t.Errorf("select request = %s %s", r.Method, r.URL)
-		}
-		var request SelectObjectOptions
-		body, err := io.ReadAll(r.Body)
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		if err := xml.Unmarshal(body, &request); err != nil {
-			t.Error(err)
-			return
-		}
-		if r.Header.Get("Content-MD5") != sumMD5Base64(body) || r.Header.Get("X-Amz-Server-Side-Encryption-Customer-Algorithm") != "AES256" {
-			t.Error("missing request checksum or customer encryption header")
-		}
-		if request.Expression != expression || request.ExpressionType != QueryExpressionTypeSQL || !request.RequestProgress.Enabled || request.InputSerialization.CompressionType != SelectCompressionGZIP {
-			t.Errorf("select options = %+v", request)
-		}
-		for _, element := range []string{"<FileHeaderInfo>USE</FileHeaderInfo>", "<FieldDelimiter>;</FieldDelimiter>", "<Comments></Comments>", "<QuoteFields>AsNeeded</QuoteFields>"} {
-			if !bytes.Contains(body, []byte(element)) {
-				t.Errorf("missing %q in request", element)
-			}
-		}
+		verifySelectObjectRequest(t, r, expression)
 		for _, frame := range [][]byte{
 			selectEvent("Records", "application/octet-stream", "alice;3\n"),
 			selectEvent("Progress", "text/xml", `<Progress><BytesScanned>12</BytesScanned><BytesProcessed>10</BytesProcessed><BytesReturned>8</BytesReturned></Progress>`),
@@ -110,6 +87,34 @@ func TestSelectObjectContentStreamsRecordsAndMetadata(t *testing.T) {
 	}
 	if s := result.Stats(); s.BytesScanned != 30 || s.BytesProcessed != 29 || s.BytesReturned != 14 {
 		t.Fatalf("stats = %+v", s)
+	}
+}
+
+func verifySelectObjectRequest(t *testing.T, r *http.Request, expression string) {
+	t.Helper()
+	if q := r.URL.Query(); r.Method != http.MethodPost || r.URL.Path != "/"+settingsBucket+"/scores.csv" || !q.Has("select") || q.Get("select-type") != "2" {
+		t.Errorf("select request = %s %s", r.Method, r.URL)
+	}
+	var request SelectObjectOptions
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	if err := xml.Unmarshal(body, &request); err != nil {
+		t.Error(err)
+		return
+	}
+	if r.Header.Get("Content-MD5") != sumMD5Base64(body) || r.Header.Get("X-Amz-Server-Side-Encryption-Customer-Algorithm") != "AES256" {
+		t.Error("missing request checksum or customer encryption header")
+	}
+	if request.Expression != expression || request.ExpressionType != QueryExpressionTypeSQL || !request.RequestProgress.Enabled || request.InputSerialization.CompressionType != SelectCompressionGZIP {
+		t.Errorf("select options = %+v", request)
+	}
+	for _, element := range []string{"<FileHeaderInfo>USE</FileHeaderInfo>", "<FieldDelimiter>;</FieldDelimiter>", "<Comments></Comments>", "<QuoteFields>AsNeeded</QuoteFields>"} {
+		if !bytes.Contains(body, []byte(element)) {
+			t.Errorf("missing %q in request", element)
+		}
 	}
 }
 

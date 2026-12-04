@@ -17,9 +17,14 @@ func verifyInventoryRequest(t *testing.T, r *http.Request, method string) {
 	}
 }
 
-func TestInventoryConfigurationRequests(t *testing.T) {
-	const config = "version: 1\n"
-	const id = "archive+monthly"
+const (
+	inventoryFixtureYAML = "version: 1\n"
+	inventoryFixtureID   = "archive+monthly"
+)
+
+func TestInventoryGenerateAndPutConfiguration(t *testing.T) {
+	const config, id = inventoryFixtureYAML, inventoryFixtureID
+
 	t.Run("generate", func(t *testing.T) {
 		client := newTestStatClient(t, func(w http.ResponseWriter, r *http.Request) {
 			verifyInventoryRequest(t, r, "GET")
@@ -45,6 +50,10 @@ func TestInventoryConfigurationRequests(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+func TestInventoryGetAndDeleteConfiguration(t *testing.T) {
+	const config, id = inventoryFixtureYAML, inventoryFixtureID
 	t.Run("get", func(t *testing.T) {
 		client := newTestStatClient(t, func(w http.ResponseWriter, r *http.Request) {
 			verifyInventoryRequest(t, r, "GET")
