@@ -31,8 +31,8 @@ func TestTagsRoundTripXMLAndJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	got.Remove("remark")
-	copy := got.ToMap()
-	copy["project"] = "unrelated"
+	tagsCopy := got.ToMap()
+	tagsCopy["project"] = "unrelated"
 	if want := map[string]string{"project": "core", "tier": "hot"}; !reflect.DeepEqual(got.ToMap(), want) {
 		t.Fatalf("mutated object tags = %v, want %v", got.ToMap(), want)
 	}
