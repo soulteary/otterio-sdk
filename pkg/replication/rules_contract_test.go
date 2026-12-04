@@ -38,6 +38,11 @@ func TestReplicationRuleMigratesLegacyDestinationAfterAddingSecondRule(t *testin
 		got.SourceSelectionCriteria.ReplicaModifications.Status != Disabled || got.ExistingObjectReplication.Status != Disabled {
 		t.Errorf("current replication rule = %+v", got)
 	}
+	assertReplicationRuleRemoval(t, &config)
+}
+
+func assertReplicationRuleRemoval(t *testing.T, config *Config) {
+	t.Helper()
 	if err := config.RemoveRule(Options{ID: "legacy"}); err != nil {
 		t.Fatal(err)
 	}
@@ -83,6 +88,11 @@ func TestReplicationRuleEditsKeepUnchangedFields(t *testing.T) {
 	if rule.Prefix() != "" || rule.Tags() != "team=storage" || !rule.Filter.And.isEmpty() || rule.Destination.StorageClass != "STANDARD_IA" {
 		t.Errorf("edited filter or storage class = %+v", rule)
 	}
+	assertReplicationStatusEdits(t, rule)
+}
+
+func assertReplicationStatusEdits(t *testing.T, rule Rule) {
+	t.Helper()
 	for name, status := range map[string]Status{
 		"delete markers": rule.DeleteMarkerReplication.Status, "version deletes": rule.DeleteReplication.Status,
 		"existing objects": rule.ExistingObjectReplication.Status,
