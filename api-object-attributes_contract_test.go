@@ -64,10 +64,10 @@ func verifyObjectAttributesResponse(t *testing.T, got *ObjectAttributes, modifie
 	}
 }
 
-func verifyObjectAttributeParts(t *testing.T, count, marker, next, max int, truncated bool, parts []*ObjectAttributePart) {
+func verifyObjectAttributeParts(t *testing.T, count, marker, next, maxParts int, truncated bool, parts []*ObjectAttributePart) {
 	t.Helper()
-	if count != 4 || marker != 2 || next != 3 || max != 3 || !truncated {
-		t.Fatalf("part summary = count %d, marker %d, next marker %d, max %d, truncated %t", count, marker, next, max, truncated)
+	if count != 4 || marker != 2 || next != 3 || maxParts != 3 || !truncated {
+		t.Fatalf("part summary = count %d, marker %d, next marker %d, max %d, truncated %t", count, marker, next, maxParts, truncated)
 	}
 	if len(parts) != 1 || parts[0].PartNumber != 3 || parts[0].Size != 64 {
 		t.Fatalf("parts = %+v", parts)
