@@ -84,48 +84,87 @@ type bucketSettingsWrite struct {
 func bucketSettingWrites(t *testing.T, tagSet *tags.Tags) []bucketSettingsWrite {
 	t.Helper()
 	return []bucketSettingsWrite{
-		{"enable versioning", settingsRequest{method: "PUT", query: "versioning", status: 200, want: "<Status>Enabled</Status>"},
-			func(ctx context.Context, c *Client, b string) error { return c.EnableVersioning(ctx, b) }},
-		{"suspend versioning", settingsRequest{method: "PUT", query: "versioning", status: 200, want: "<Status>Suspended</Status>"},
-			func(ctx context.Context, c *Client, b string) error { return c.SuspendVersioning(ctx, b) }},
-		{"set encryption", settingsRequest{method: "PUT", query: "encryption", status: 200, want: "<SSEAlgorithm>AES256</SSEAlgorithm>"},
+		{
+			"enable versioning",
+			settingsRequest{method: "PUT", query: "versioning", status: 200, want: "<Status>Enabled</Status>"},
+			func(ctx context.Context, c *Client, b string) error { return c.EnableVersioning(ctx, b) },
+		},
+		{
+			"suspend versioning",
+			settingsRequest{method: "PUT", query: "versioning", status: 200, want: "<Status>Suspended</Status>"},
+			func(ctx context.Context, c *Client, b string) error { return c.SuspendVersioning(ctx, b) },
+		},
+		{
+			"set encryption",
+			settingsRequest{method: "PUT", query: "encryption", status: 200, want: "<SSEAlgorithm>AES256</SSEAlgorithm>"},
 			func(ctx context.Context, c *Client, b string) error {
 				return c.SetBucketEncryption(ctx, b, sse.NewConfigurationSSES3())
-			}},
-		{"remove encryption", settingsRequest{method: "DELETE", query: "encryption", status: 204},
-			func(ctx context.Context, c *Client, b string) error { return c.RemoveBucketEncryption(ctx, b) }},
-		{"set tags", settingsRequest{method: "PUT", query: "tagging", status: 204, want: "<Key>team</Key><Value>storage</Value>"},
-			func(ctx context.Context, c *Client, b string) error { return c.SetBucketTagging(ctx, b, tagSet) }},
-		{"remove tags", settingsRequest{method: "DELETE", query: "tagging", status: 204},
-			func(ctx context.Context, c *Client, b string) error { return c.RemoveBucketTagging(ctx, b) }},
-		{"set lifecycle", settingsRequest{method: "PUT", query: "lifecycle", status: 200, want: "<Days>30</Days>"},
+			},
+		},
+		{
+			"remove encryption",
+			settingsRequest{method: "DELETE", query: "encryption", status: 204},
+			func(ctx context.Context, c *Client, b string) error { return c.RemoveBucketEncryption(ctx, b) },
+		},
+		{
+			"set tags",
+			settingsRequest{method: "PUT", query: "tagging", status: 204, want: "<Key>team</Key><Value>storage</Value>"},
+			func(ctx context.Context, c *Client, b string) error { return c.SetBucketTagging(ctx, b, tagSet) },
+		},
+		{
+			"remove tags",
+			settingsRequest{method: "DELETE", query: "tagging", status: 204},
+			func(ctx context.Context, c *Client, b string) error { return c.RemoveBucketTagging(ctx, b) },
+		},
+		{
+			"set lifecycle",
+			settingsRequest{method: "PUT", query: "lifecycle", status: 200, want: "<Days>30</Days>"},
 			func(ctx context.Context, c *Client, b string) error {
 				rule := lifecycle.Rule{ID: "delete-archive", Status: "Enabled", Expiration: lifecycle.Expiration{Days: 30}}
 				return c.SetBucketLifecycle(ctx, b, &lifecycle.Configuration{Rules: []lifecycle.Rule{rule}})
-			}},
-		{"remove lifecycle", settingsRequest{method: "DELETE", query: "lifecycle", status: 204},
-			func(ctx context.Context, c *Client, b string) error { return c.SetBucketLifecycle(ctx, b, nil) }},
-		{"set policy", settingsRequest{method: "PUT", query: "policy", status: 204, want: "s3:GetObject"},
+			},
+		},
+		{
+			"remove lifecycle",
+			settingsRequest{method: "DELETE", query: "lifecycle", status: 204},
+			func(ctx context.Context, c *Client, b string) error { return c.SetBucketLifecycle(ctx, b, nil) },
+		},
+		{
+			"set policy",
+			settingsRequest{method: "PUT", query: "policy", status: 204, want: "s3:GetObject"},
 			func(ctx context.Context, c *Client, b string) error {
 				return c.SetCannedBucketPolicy(ctx, b, policy.BucketPolicyReadOnly)
-			}},
-		{"remove policy", settingsRequest{method: "DELETE", query: "policy", status: 204},
+			},
+		},
+		{
+			"remove policy",
+			settingsRequest{method: "DELETE", query: "policy", status: 204},
 			func(ctx context.Context, c *Client, b string) error {
 				return c.SetCannedBucketPolicy(ctx, b, policy.BucketPolicyNone)
-			}},
-		{"set notifications", settingsRequest{method: "PUT", query: "notification", status: 200, want: "<Queue>arn:minio:sqs::queue:webhook</Queue>"},
+			},
+		},
+		{
+			"set notifications",
+			settingsRequest{method: "PUT", query: "notification", status: 200, want: "<Queue>arn:minio:sqs::queue:webhook</Queue>"},
 			func(ctx context.Context, c *Client, b string) error {
 				cfg := notification.Configuration{QueueConfigs: []notification.QueueConfig{{Queue: "arn:minio:sqs::queue:webhook"}}}
 				return c.SetBucketNotification(ctx, b, cfg)
-			}},
-		{"remove notifications", settingsRequest{method: "PUT", query: "notification", status: 200, want: "<NotificationConfiguration></NotificationConfiguration>"},
-			func(ctx context.Context, c *Client, b string) error { return c.RemoveAllBucketNotification(ctx, b) }},
-		{"set qos", settingsRequest{method: "PUT", query: "qos", status: 204, want: "objectPrefix: archive/"},
+			},
+		},
+		{
+			"remove notifications",
+			settingsRequest{method: "PUT", query: "notification", status: 200, want: "<NotificationConfiguration></NotificationConfiguration>"},
+			func(ctx context.Context, c *Client, b string) error { return c.RemoveAllBucketNotification(ctx, b) },
+		},
+		{
+			"set qos",
+			settingsRequest{method: "PUT", query: "qos", status: 204, want: "objectPrefix: archive/"},
 			func(ctx context.Context, c *Client, b string) error {
 				cfg := NewQOSConfig()
 				cfg.Rules = append(cfg.Rules, QOSRule{ID: "archive-limit", ObjectPrefix: "archive/", API: "getobject", Rate: 12, Limit: "rps"})
 				return c.SetBucketQOS(ctx, b, cfg)
-			}},
+			},
+		},
 	}
 }
 
@@ -224,8 +263,10 @@ func TestBucketSettingsPreserveServiceErrors(t *testing.T) {
 func TestBucketLifecycleUpdatedAtAndMalformedPayload(t *testing.T) {
 	t.Run("valid timestamp", func(t *testing.T) {
 		want := time.Date(2026, 7, 15, 12, 0, 0, 0, time.UTC)
-		c := bucketSettingsClient(t, settingsRequest{method: "GET", query: "lifecycle", status: 200,
-			body: "<LifecycleConfiguration/>", header: http.Header{"X-Minio-Lifecycleconfig-Updatedat": {want.Format(iso8601DateFormat)}}})
+		c := bucketSettingsClient(t, settingsRequest{
+			method: "GET", query: "lifecycle", status: 200,
+			body: "<LifecycleConfiguration/>", header: http.Header{"X-Minio-Lifecycleconfig-Updatedat": {want.Format(iso8601DateFormat)}},
+		})
 		got, updated, err := c.GetBucketLifecycleWithInfo(t.Context(), settingsBucket)
 		if err != nil || got == nil || !got.Empty() || !updated.Equal(want) {
 			t.Fatalf("get lifecycle = %+v, %v, %v; want empty policy at %v", got, updated, err, want)
@@ -241,8 +282,10 @@ func TestBucketLifecycleUpdatedAtAndMalformedPayload(t *testing.T) {
 }
 
 func TestGetBucketPolicyReturnsEmptyForMissingPolicy(t *testing.T) {
-	c := bucketSettingsClient(t, settingsRequest{method: "GET", query: "policy", status: 404,
-		body: "<Error><Code>NoSuchBucketPolicy</Code><Message>no policy</Message></Error>"})
+	c := bucketSettingsClient(t, settingsRequest{
+		method: "GET", query: "policy", status: 404,
+		body: "<Error><Code>NoSuchBucketPolicy</Code><Message>no policy</Message></Error>",
+	})
 	if got, err := c.GetBucketPolicy(t.Context(), settingsBucket); got != "" || err != nil {
 		t.Fatalf("missing policy = %q, %v", got, err)
 	}
