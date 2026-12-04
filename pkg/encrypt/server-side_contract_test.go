@@ -71,11 +71,14 @@ func TestManagedEncryptionHeadersAndContext(t *testing.T) {
 	if err := json.Unmarshal(context, &decoded); err != nil || len(decoded) != 1 || decoded["tenant"] != "storage" {
 		t.Errorf("KMS context = %s, error = %v", context, err)
 	}
+}
+
+func TestKMSWithoutOptionsOmitsKeyIDAndContext(t *testing.T) {
 	withoutOptions, err := NewSSEKMS("", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	headers = http.Header{}
+	headers := http.Header{}
 	withoutOptions.Marshal(headers)
 	if len(headers) != 1 || headers.Get(SseGenericHeader) != "aws:kms" {
 		t.Errorf("default SSE-KMS headers = %+v", headers)
