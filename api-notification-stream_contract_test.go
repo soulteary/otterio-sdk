@@ -28,25 +28,35 @@ func TestBucketNotificationStreamsEventsAndIgnoresPings(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
 	defer cancel()
 	ch := client.ListenBucketNotification(ctx, settingsBucket, "archive/", ".log", events)
-	info := receiveNotification(t, ctx, ch)
+	info := receiveNotification(ctx, t, ch)
 	cancel()
 	if info.Err != nil || len(info.Records) != 1 || info.Records[0].EventName != "s3:ObjectCreated:Put" ||
 		info.Records[0].S3.Object.Key != "archive/item.log" {
 		t.Fatalf("notification = %+v", info)
 	}
+	waitForNotificationClose(t, ch)
+}
+
+func waitForNotificationClose(t *testing.T, ch <-chan notification.Info) {
+	t.Helper()
 	closed := time.NewTimer(4 * time.Second)
 	defer closed.Stop()
-	select {
-	case next, open := <-ch:
-		if open && !errors.Is(next.Err, context.Canceled) {
-			t.Fatalf("unexpected event after cancellation: %+v", next)
+	for {
+		select {
+		case next, open := <-ch:
+			if !open {
+				return
+			}
+			if !errors.Is(next.Err, context.Canceled) {
+				t.Fatalf("unexpected event after cancellation: %+v", next)
+			}
+		case <-closed.C:
+			t.Fatal("notification channel remained open after cancellation")
 		}
-	case <-closed.C:
-		t.Fatal("notification channel remained open after cancellation")
 	}
 }
 
-func receiveNotification(t *testing.T, ctx context.Context, ch <-chan notification.Info) notification.Info {
+func receiveNotification(ctx context.Context, t *testing.T, ch <-chan notification.Info) notification.Info {
 	t.Helper()
 	select {
 	case event, open := <-ch:
@@ -78,16 +88,12 @@ func TestBucketNotificationReportsServerAndDecodeErrors(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 			defer cancel()
 			ch := client.ListenNotification(ctx, "", "", nil)
-			got := receiveNotification(t, ctx, ch)
+			got := receiveNotification(ctx, t, ch)
 			if got.Err == nil || !strings.Contains(got.Err.Error(), tc.want) {
 				t.Fatalf("notification error = %v, want %q", got.Err, tc.want)
 			}
 			cancel()
-			for err := range ch {
-				if !errors.Is(err.Err, context.Canceled) {
-					t.Errorf("extra result after cancellation: %+v", err)
-				}
-			}
+			waitForNotificationClose(t, ch)
 		})
 	}
 }
