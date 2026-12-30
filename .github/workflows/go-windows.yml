@@ -18,7 +18,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        go-version: [1.27.4]
+        go-version: [1.27.5]
         os: [windows-latest]
     steps:
       - name: Check out code into the Go module directory
@@ -36,7 +36,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: soulteary/otterio
-          ref: 4022b784cbb2e1d778411e8385f1e885d0c14216
+          ref: c4d513b110041f6257429bf13785bd60f1e6cbd1 # RELEASE.2026-12-15T19-14-38Z
           path: .ci-otterio
           persist-credentials: false
       - name: Build OtterIO

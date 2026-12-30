@@ -38,7 +38,7 @@ jobs:
         # did -- a run started before minio-cpp vendored libs3rdma and failed on
         # the missing directory. A tag would still leave that open, since a tag
         # can be moved after review. Bump this when picking up a minio-cpp fix.
-        ref: 78e1db407d97bf5fc643858d9f4f482bff069696 # tag v1.0.0, first release carrying miniocpp_client_new_tls as libminio
+        ref: 5d39de018b81ac45fa0645cfc61b275d869ceea1 # v1.0.1
         persist-credentials: false
         path: "minio-cpp"
 
@@ -46,10 +46,7 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: microsoft/vcpkg
-        # Pinned: vcpkg master requires a newer CMake than the arm64
-        # runner image ships (scripts use string(JSON ... STRING_ENCODE)
-        # since microsoft/vcpkg@5397c5c9f), which fails every arm64 run.
-        ref: cd61e1e26a038e82d6550a3ebbe0fbbfe7da78e3 # tag 2026.06.24
+        ref: 9eec002df1cd109f8f104cd966a763daf9751489 # 2026.10.16
         persist-credentials: false
         path: "vcpkg"
 
@@ -63,7 +60,12 @@ jobs:
         sudo rm -f /etc/apt/sources.list.d/google-chrome.list \
                    /etc/apt/sources.list.d/microsoft-prod.list
         sudo apt-get -qy update || sudo apt-get -qy update || true
-        sudo apt-get -qy install cmake libibverbs-dev
+        sudo apt-get -qy install libibverbs-dev
+        # vcpkg uses string(JSON ... STRING_ENCODE), which needs CMake 4.3+.
+        # Pin both native Linux wheels to keep the two build hosts in sync.
+        python3 -m pip install --only-binary=:all: --require-hashes --no-deps \
+          --target "$RUNNER_TEMP/sdk-cmake" -r otterio-sdk/.github/rdma-requirements.txt
+        echo "$RUNNER_TEMP/sdk-cmake/cmake/data/bin" >> "$GITHUB_PATH"
 
     - name: Identify the native dependency cache
       id: native-cache
